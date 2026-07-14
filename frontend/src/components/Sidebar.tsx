@@ -14,12 +14,12 @@ export default function Sidebar() {
   const { addTab } = useStore();
 
   useEffect(() => {
-    fetch("http://localhost:8000/api/collections")
+    fetch("/api/collections")
       .then(res => res.json())
       .then(data => setCollections(data))
       .catch(console.error);
 
-    fetch("http://localhost:8000/api/history")
+    fetch("/api/history")
       .then(res => res.json())
       .then(data => setHistory(data))
       .catch(console.error);

@@ -8,7 +8,7 @@ export default function TopBar() {
   const { environments, setEnvironments, activeEnvironmentId, setActiveEnvironment } = useStore();
 
   useEffect(() => {
-    fetch("http://localhost:8000/api/environments")
+    fetch("/api/environments")
       .then(res => res.json())
       .then(data => {
         setEnvironments(data);

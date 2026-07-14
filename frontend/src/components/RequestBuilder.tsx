@@ -32,7 +32,7 @@ export default function RequestBuilder({ tabId }: { tabId: string }) {
     }
 
     try {
-      const res = await fetch("http://localhost:8000/api/proxy", {
+      const res = await fetch("/api/proxy", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -64,11 +64,11 @@ export default function RequestBuilder({ tabId }: { tabId: string }) {
       // update logic would go here
       alert("Update saved request not fully implemented yet");
     } else {
-      const colRes = await fetch("http://localhost:8000/api/collections");
+      const colRes = await fetch("/api/collections");
       const cols = await colRes.json();
       if (cols.length > 0) {
         const firstColId = cols[0].id;
-        const res = await fetch("http://localhost:8000/api/saved_requests", {
+        const res = await fetch("/api/saved_requests", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
