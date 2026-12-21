@@ -2,7 +2,9 @@ from fastapi import FastAPI, Depends, HTTPException, BackgroundTasks
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 from typing import List
+from urllib.parse import urlparse
 import httpx
+import os
 import time
 
 import models, schemas, crud, database
@@ -32,6 +34,10 @@ def get_db():
 def read_root():
     return {"message": "Postman Clone API is running. Visit localhost:3000 for the frontend UI."}
 
+@app.get("/health")
+def health_check():
+    return {"status": "ok"}
+
 @app.get("/api/environments", response_model=List[schemas.Environment])
 def read_environments(db: Session = Depends(get_db)):
     return crud.get_environments(db)
@@ -42,11 +48,16 @@ def create_environment(env: schemas.EnvironmentCreate, db: Session = Depends(get
 
 @app.put("/api/environments/{env_id}", response_model=schemas.Environment)
 def update_environment(env_id: int, env: schemas.EnvironmentCreate, db: Session = Depends(get_db)):
-    return crud.update_environment(db, env_id, env)
+    updated = crud.update_environment(db, env_id, env)
+    if updated is None:
+        raise HTTPException(status_code=404, detail=f"Environment {env_id} not found")
+    return updated
 
 @app.delete("/api/environments/{env_id}")
 def delete_environment(env_id: int, db: Session = Depends(get_db)):
-    crud.delete_environment(db, env_id)
+    deleted = crud.delete_environment(db, env_id)
+    if deleted is None:
+        raise HTTPException(status_code=404, detail=f"Environment {env_id} not found")
     return {"message": "Deleted"}
 
 @app.get("/api/collections", response_model=List[schemas.Collection])
@@ -63,7 +74,9 @@ def create_saved_request(req: schemas.SavedRequestCreate, db: Session = Depends(
 
 @app.delete("/api/collections/{col_id}")
 def delete_collection(col_id: int, db: Session = Depends(get_db)):
-    crud.delete_collection(db, col_id)
+    deleted = crud.delete_collection(db, col_id)
+    if deleted is None:
+        raise HTTPException(status_code=404, detail=f"Collection {col_id} not found")
     return {"message": "Deleted"}
 
 @app.get("/api/history", response_model=List[schemas.History])
@@ -75,14 +88,20 @@ def save_to_history(db: Session, history_data: schemas.HistoryCreate):
 
 @app.post("/api/proxy")
 async def proxy_request(req: schemas.ProxyRequest, background_tasks: BackgroundTasks, db: Session = Depends(get_db)):
+    parsed_url = urlparse(req.url.strip())
+    if parsed_url.scheme not in ("http", "https") or not parsed_url.netloc:
+        raise HTTPException(status_code=400, detail="Proxy URL must use http or https with a valid host")
+
     headers = {h.key: h.value for h in req.headers if h.enabled}
     
     # We might need to handle body parsing based on body_type later
     data = req.body_content if req.body_type == "raw" else None
+    verify_ssl = os.environ.get("PROXY_VERIFY_SSL", "true").lower() not in ("0", "false", "no")
+    timeout_sec = float(os.environ.get("PROXY_TIMEOUT_SECONDS", "30"))
 
     start_time = time.time()
     try:
-        async with httpx.AsyncClient(verify=False) as client:
+        async with httpx.AsyncClient(verify=verify_ssl, timeout=timeout_sec) as client:
             # Simple wrapper to allow all methods
             resp = await client.request(
                 method=req.method,
